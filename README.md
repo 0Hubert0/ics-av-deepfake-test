@@ -86,10 +86,7 @@ After copying, the root directory of FakeAVCeleb should contain both the origina
 
 ## Pretrained Checkpoints
 
-All pretrained models can be downloaded from:
-
-**https://entuedu-my.sharepoint.com/:f:/g/personal/ashutosh007_e_ntu_edu_sg/IgA2y9zgbicyQKMSfu67CL2vAedLrsCq1wIdMtYg91yaEFo?e=NHtbie**
-
+Pretrained checkpoints are available on **[OneDrive](https://entuedu-my.sharepoint.com/:f:/g/personal/ashutosh007_e_ntu_edu_sg/IgA2y9zgbicyQKMSfu67CL2vAedLrsCq1wIdMtYg91yaEFo?e=NHtbie)**.
 The checkpoint directory follows the structure below:
 
 ```text
