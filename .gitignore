@@ -14,8 +14,6 @@ conda_setup
 /nms_utils/build/*
 /nms_utils/dist/*
 /nms_utils/nms_1d*/*
-*.pkl
-/*.pkl
 *.pyc
 /*.pyc
 /**/*.pyc
@@ -24,3 +22,12 @@ conda_setup
 select_files.py
 logs/*
 *.vscode/
+
+# Ignore all pickle files
+*.pkl*
+*/*.pkl
+
+# Re-include the data_files directory
+!data_files/
+!data_files/**/
+!data_files/**/*.pkl

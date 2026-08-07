@@ -52,7 +52,19 @@ class FakeAVCelebPretrain(Dataset):
 
         assert os.path.isfile(metadata_file), f"No file name {metadata_file} found" 
 
-        self.metadata : List[Metadata] = read_json(metadata_file, lambda x: Metadata(**x))          
+        self.metadata : List[Metadata] = read_json(metadata_file, lambda x: Metadata(**x)) 
+
+        metadata_file = os.path.join(src_dir, "FakeAVCeleb/voxceleb_data.json")    
+        vox_meatadata : List[Metadata] = read_json(metadata_file, lambda x: Metadata(**x))
+        self.metadata.extend(vox_meatadata)
+
+        def filter_existing(meta):
+            feature_file_path = os.path.join(self.root, self.folder_ext, str(meta.feature_file))
+            feature_file_path_final = '.'.join(feature_file_path.split('.')[:-1]) + '.pkl'
+            return not os.path.isfile(feature_file_path_final)     
+
+        print(len(self.metadata))
+        self.metadata = list(filter(filter_existing, self.metadata))         
 
         print(f"Load {len(self.metadata)} data in {subset}.")
 

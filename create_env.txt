@@ -1,0 +1,18 @@
+conda create -n consistency python=3.10.13
+
+conda activate consistency
+
+pip install torch==2.1.2 torchvision==0.16.2 torchaudio==2.1.2 --index-url https://download.pytorch.org/whl/cu121
+pip install pytorch-lightning==2.3.1
+pip install einops
+pip install av==12.2.0
+pip install pandas
+pip install scikit-learn
+pip install accelerate==0.30.1
+pip install tabulate
+pip install transformers
+pip install fire
+pip install setuptools==69.5.1
+pip install matplotlib
+
+(To remove the environment) - conda remove -n consistency --all
