@@ -9,11 +9,7 @@ from typing import Optional, Union, Sequence, Tuple, Dict
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import ReduceLROnPlateau, CosineAnnealingLR
 
-from metrics import AP, AR
-
 import math
-
-from nms_utils.nms import batched_nms
 
 class ClassificationModel(LightningModule):
     def __init__(self, d_model=256, nhead=4, dim_feedforward=512, dropout=0.1, K=3, linear_layer_out=256, num_encoder_layer=3, num_classes=1, weight_decay=0.0001, learning_rate=0.0001, distributed=False, loss_alpha=0.977, max_len=500, context_size=15):
@@ -32,7 +28,7 @@ class ClassificationModel(LightningModule):
 
         self.max_len = max_len
 
-        self.linear_av = nn.Linear(d_model, d_model) # convert this to nn.Linear(2*d_model, d_model) in case using sparse encoder variant but keep to nn.Linear(d_model, d_model) in case using dencoder variant
+        self.linear_av = nn.Linear(2*d_model, d_model) # convert this to nn.Linear(2*d_model, d_model) in case using sparse encoder variant but keep to nn.Linear(d_model, d_model) in case using dencoder variant
         self.linear_v = nn.Linear(d_model, d_model)
         self.linear_a = nn.Linear(d_model, d_model)
         

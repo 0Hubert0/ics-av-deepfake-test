@@ -39,11 +39,54 @@ def read_json(path: str, object_hook=None):
         return json.load(f, object_hook=object_hook)
 
 
+
 def read_video(path: str):
-    video, audio, info = torchvision.io.read_video(path, pts_unit="sec")
-    video = video.permute(0, 3, 1, 2) / 255
-    audio = audio.permute(1, 0)
-    return video, audio, info
+    import av
+    import numpy as np
+    import torch
+
+    with av.open(path) as container:
+        if not container.streams.video or not container.streams.audio:
+            raise ValueError("Video and audio streams are required")
+
+        fps = float(container.streams.video[0].average_rate)
+        frames = []
+
+        for frame in container.decode(video=0):
+            frames.append(
+                torch.from_numpy(frame.to_ndarray(format="rgb24").copy())
+            )
+
+    if not frames:
+        raise ValueError("No video frames decoded")
+
+    video = torch.stack(frames).permute(0, 3, 1, 2).float() / 255.0
+
+    with av.open(path) as container:
+        resampler = av.AudioResampler(
+            format="fltp", layout="mono", rate=16000
+        )
+        chunks = []
+
+        for frame in container.decode(audio=0):
+            for resampled in resampler.resample(frame):
+                chunks.append(
+                    resampled.to_ndarray().reshape(-1).copy()
+                )
+
+        for resampled in resampler.resample(None):
+            chunks.append(
+                resampled.to_ndarray().reshape(-1).copy()
+            )
+
+    if not chunks:
+        raise ValueError("No audio samples decoded")
+
+    audio = torch.from_numpy(
+        np.concatenate(chunks).astype(np.float32)
+    ).unsqueeze(1)
+
+    return video, audio, {"video_fps": fps, "audio_fps": 16000}
 
 
 def read_audio(path: str):

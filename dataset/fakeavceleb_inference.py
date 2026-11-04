@@ -59,7 +59,7 @@ class FakeAVCelebPretrain(Dataset):
         self.metadata.extend(vox_meatadata)
 
         def filter_existing(meta):
-            feature_file_path = os.path.join(self.root, self.folder_ext, str(meta.feature_file))
+            feature_file_path = os.path.join(self.root, 'FakeAVCeleb/sparse_encoder_voxceleb_feat', str(meta.feature_file))
             feature_file_path_final = '.'.join(feature_file_path.split('.')[:-1]) + '.pkl'
             return not os.path.isfile(feature_file_path_final)     
 
@@ -75,7 +75,7 @@ class FakeAVCelebPretrain(Dataset):
         
         meta = self.metadata[index]
 
-        feature_file_path = os.path.join(self.root, 'FakeAVCeleb/decoder_voxceleb_feat', str(meta.feature_file))
+        feature_file_path = os.path.join(self.root, 'FakeAVCeleb/sparse_encoder_voxceleb_feat', str(meta.feature_file))
         
         filePath = os.path.join(self.root, str(meta.path), str(meta.filename))
 
