@@ -11,6 +11,8 @@
 *__pycache__*
 */*__pycache__*/*
 conda_setup
+/experiments
+/checkpoints
 /nms_utils/build/*
 /nms_utils/dist/*
 /nms_utils/nms_1d*/*
