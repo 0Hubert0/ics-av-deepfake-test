@@ -20,7 +20,7 @@ from model.boundary_module_plus import BoundaryModulePlus, ModalFeatureAttnBound
 
 import pickle as pkl
 
-from nms_utils.nms import batched_nms
+#from nms_utils.nms import batched_nms
 
 class FrameLogisticRegression(nn.Module):
     """
@@ -152,7 +152,9 @@ class LocalizationModelBMNPlus(LightningModule):
         v = v.permute(0, 2, 1)
         a = a.permute(0, 2, 1)
         output = output.permute(0, 2, 1)
-
+        
+        # The new FPN transformer step will be added here
+        
         # get frame level labels
         vid_frame_level_class = self.vid_frame_level_classifier(v)
         aud_frame_level_class = self.aud_frame_level_classifier(a)
