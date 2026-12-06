@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
-from .weight_init import trunc_normal_
+#from .weight_init import trunc_normal_
 
 
 class TDMaskedConv1D(nn.Module):
@@ -124,7 +124,7 @@ class MaskedConv1D(nn.Module):
         assert T % self.stride == 0
 
         # conv
-        x= x.type(torch.cuda.FloatTensor)
+        x = x.to(dtype=self.conv.weight.dtype)
         # print("1. Input x contains Inf:", torch.isinf(x).any().item())
         out_conv = self.conv(x)
         # print("2. Input out_conv contains Inf:", torch.isinf(out_conv).any().item())

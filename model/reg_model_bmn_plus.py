@@ -17,6 +17,7 @@ from utils import Conv1d
 from torch.nn import BCEWithLogitsLoss
 from regression_loss import MaskedBsnppLoss, MaskedFrameLoss
 from model.boundary_module_plus import BoundaryModulePlus, ModalFeatureAttnBoundaryMapFusion
+from model.backbones import ConvTransformerBackbone
 
 import pickle as pkl
 
@@ -88,6 +89,8 @@ class LocalizationModelBMNPlus(LightningModule):
             transformer_layer2 = None
             self.video_encoder = None
             self.audio_encoder = None
+            
+        self.vid_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
 
         self.fusion_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
         self.vid_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
@@ -152,6 +155,24 @@ class LocalizationModelBMNPlus(LightningModule):
         v = v.permute(0, 2, 1)
         a = a.permute(0, 2, 1)
         output = output.permute(0, 2, 1)
+        
+        original_len = v.size(-1)
+        
+        divisor = self.vid_fpn.scale_factor ** len(self.vid_fpn.branch)
+        pad_len = (-original_len)%divisor
+        
+        if padding_mask is None:
+            fpn_mask = torch.ones((v.size(0), 1, original_len), dtype=torch.bool, device=v.device)
+        else:
+            fpn_mask = (~padding_mask).unsqueeze(1)
+            
+        if pad_len:
+            v = F.pad(v, (0, pad_len))
+            fpn_mask = F.pad(fpn_mask, (0, pad_len), value=False)
+            
+        fpn_features, fpn_masks = self.vid_fpn(v, fpn_mask)
+        
+        v = fpn_features[0][..., :original_len]
         
         # The new FPN transformer step will be added here
         
