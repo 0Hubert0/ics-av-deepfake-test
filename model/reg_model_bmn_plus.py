@@ -18,6 +18,7 @@ from torch.nn import BCEWithLogitsLoss
 from regression_loss import MaskedBsnppLoss, MaskedFrameLoss
 from model.boundary_module_plus import BoundaryModulePlus, ModalFeatureAttnBoundaryMapFusion
 from model.backbones import ConvTransformerBackbone
+from model.PFConnect import PFConnect
 
 import pickle as pkl
 
@@ -91,6 +92,14 @@ class LocalizationModelBMNPlus(LightningModule):
             self.audio_encoder = None
             
         self.vid_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+        
+        num_levels = 1 + len(self.vid_fpn.branch)
+        self.vid_fpn_connect = PFConnect(
+            inter_channels=[d_model]*num_levels,
+            embedding_dim=d_model,
+            output_dim=d_model,
+            scale_factor=self.vid_fpn.scale_factor,
+        )
 
         self.fusion_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
         self.vid_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
@@ -172,9 +181,7 @@ class LocalizationModelBMNPlus(LightningModule):
             
         fpn_features, fpn_masks = self.vid_fpn(v, fpn_mask)
         
-        v = fpn_features[0][..., :original_len]
-        
-        # The new FPN transformer step will be added here
+        v = self.vid_fpn_connect(fpn_features)[..., :original_len]
         
         # get frame level labels
         vid_frame_level_class = self.vid_frame_level_classifier(v)
