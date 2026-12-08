@@ -92,6 +92,8 @@ class LocalizationModelBMNPlus(LightningModule):
             self.audio_encoder = None
             
         self.vid_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+        self.aud_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+        self.out_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
         
         num_levels = 1 + len(self.vid_fpn.branch)
         self.vid_fpn_connect = PFConnect(
@@ -99,6 +101,18 @@ class LocalizationModelBMNPlus(LightningModule):
             embedding_dim=d_model,
             output_dim=d_model,
             scale_factor=self.vid_fpn.scale_factor,
+        )
+        self.aud_fpn_connect = PFConnect(
+            inter_channels=[d_model]*num_levels,
+            embedding_dim=d_model,
+            output_dim=d_model,
+            scale_factor=self.aud_fpn.scale_factor,
+        )
+        self.out_fpn_connect = PFConnect(
+            inter_channels=[d_model]*num_levels,
+            embedding_dim=d_model,
+            output_dim=d_model,
+            scale_factor=self.out_fpn.scale_factor,
         )
 
         self.fusion_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
@@ -177,11 +191,17 @@ class LocalizationModelBMNPlus(LightningModule):
             
         if pad_len:
             v = F.pad(v, (0, pad_len))
+            a = F.pad(a, (0, pad_len))
+            output = F.pad(output, (0, pad_len))
             fpn_mask = F.pad(fpn_mask, (0, pad_len), value=False)
             
-        fpn_features, fpn_masks = self.vid_fpn(v, fpn_mask)
+        fpn_features_v, fpn_masks_v = self.vid_fpn(v, fpn_mask)
+        fpn_features_a, fpn_masks_a = self.aud_fpn(a, fpn_mask)
+        fpn_features_o, fpn_masks_o = self.out_fpn(output, fpn_mask)
         
-        v = self.vid_fpn_connect(fpn_features)[..., :original_len]
+        v = self.vid_fpn_connect(fpn_features_v)[..., :original_len]
+        a = self.aud_fpn_connect(fpn_features_a)[..., :original_len]
+        output = self.out_fpn_connect(fpn_features_o)[..., :original_len]
         
         # get frame level labels
         vid_frame_level_class = self.vid_frame_level_classifier(v)
