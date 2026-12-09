@@ -42,9 +42,11 @@ class FrameLogisticRegression(nn.Module):
 
 
 class LocalizationModelBMNPlus(LightningModule):
-    def __init__(self, d_model=256, nhead=4, dim_feedforward=512, dropout=0.1, K=3, linear_layer_out=256, num_head_layers=3, num_classes=1, weight_decay=0.0001, learning_rate=0.0001, distributed=False, loss_alpha=0.977, max_len=750, context_size=15, fps: float = 25, max_duration=100, exp_name_prefix: str = "lavdf_inference", include_encoders: bool = True):
+    def __init__(self, d_model=256, nhead=4, dim_feedforward=512, dropout=0.1, K=3, linear_layer_out=256, num_head_layers=3, num_classes=1, weight_decay=0.0001, learning_rate=0.0001, distributed=False, loss_alpha=0.977, max_len=750, context_size=15, fps: float = 25, max_duration=100, exp_name_prefix: str = "lavdf_inference", include_encoders: bool = True, use_fpn: bool = False):
         super().__init__()
         self.save_hyperparameters()
+        
+        self.use_fpn = use_fpn
 
         self.learning_rate = learning_rate
         self.weight_decay = weight_decay
@@ -91,29 +93,30 @@ class LocalizationModelBMNPlus(LightningModule):
             self.video_encoder = None
             self.audio_encoder = None
             
-        self.vid_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
-        self.aud_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
-        self.out_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
-        
-        num_levels = 1 + len(self.vid_fpn.branch)
-        self.vid_fpn_connect = PFConnect(
-            inter_channels=[d_model]*num_levels,
-            embedding_dim=d_model,
-            output_dim=d_model,
-            scale_factor=self.vid_fpn.scale_factor,
-        )
-        self.aud_fpn_connect = PFConnect(
-            inter_channels=[d_model]*num_levels,
-            embedding_dim=d_model,
-            output_dim=d_model,
-            scale_factor=self.aud_fpn.scale_factor,
-        )
-        self.out_fpn_connect = PFConnect(
-            inter_channels=[d_model]*num_levels,
-            embedding_dim=d_model,
-            output_dim=d_model,
-            scale_factor=self.out_fpn.scale_factor,
-        )
+        if self.use_fpn:
+            self.vid_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+            self.aud_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+            self.out_fpn = ConvTransformerBackbone(n_in=d_model, n_embd=d_model, n_head=nhead, max_len=max_len, n_embd_ks=3)
+            
+            num_levels = 1 + len(self.vid_fpn.branch)
+            self.vid_fpn_connect = PFConnect(
+                inter_channels=[d_model]*num_levels,
+                embedding_dim=d_model,
+                output_dim=d_model,
+                scale_factor=self.vid_fpn.scale_factor,
+            )
+            self.aud_fpn_connect = PFConnect(
+                inter_channels=[d_model]*num_levels,
+                embedding_dim=d_model,
+                output_dim=d_model,
+                scale_factor=self.aud_fpn.scale_factor,
+            )
+            self.out_fpn_connect = PFConnect(
+                inter_channels=[d_model]*num_levels,
+                embedding_dim=d_model,
+                output_dim=d_model,
+                scale_factor=self.out_fpn.scale_factor,
+            )
 
         self.fusion_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
         self.vid_frame_level_classifier = FrameLogisticRegression(n_features=d_model)
@@ -179,29 +182,30 @@ class LocalizationModelBMNPlus(LightningModule):
         a = a.permute(0, 2, 1)
         output = output.permute(0, 2, 1)
         
-        original_len = v.size(-1)
-        
-        divisor = self.vid_fpn.scale_factor ** len(self.vid_fpn.branch)
-        pad_len = (-original_len)%divisor
-        
-        if padding_mask is None:
-            fpn_mask = torch.ones((v.size(0), 1, original_len), dtype=torch.bool, device=v.device)
-        else:
-            fpn_mask = (~padding_mask).unsqueeze(1)
+        if self.use_fpn:
+            original_len = v.size(-1)
             
-        if pad_len:
-            v = F.pad(v, (0, pad_len))
-            a = F.pad(a, (0, pad_len))
-            output = F.pad(output, (0, pad_len))
-            fpn_mask = F.pad(fpn_mask, (0, pad_len), value=False)
+            divisor = self.vid_fpn.scale_factor ** len(self.vid_fpn.branch)
+            pad_len = (-original_len)%divisor
             
-        fpn_features_v, fpn_masks_v = self.vid_fpn(v, fpn_mask)
-        fpn_features_a, fpn_masks_a = self.aud_fpn(a, fpn_mask)
-        fpn_features_o, fpn_masks_o = self.out_fpn(output, fpn_mask)
-        
-        v = self.vid_fpn_connect(fpn_features_v)[..., :original_len]
-        a = self.aud_fpn_connect(fpn_features_a)[..., :original_len]
-        output = self.out_fpn_connect(fpn_features_o)[..., :original_len]
+            if padding_mask is None:
+                fpn_mask = torch.ones((v.size(0), 1, original_len), dtype=torch.bool, device=v.device)
+            else:
+                fpn_mask = (~padding_mask).unsqueeze(1)
+                
+            if pad_len:
+                v = F.pad(v, (0, pad_len))
+                a = F.pad(a, (0, pad_len))
+                output = F.pad(output, (0, pad_len))
+                fpn_mask = F.pad(fpn_mask, (0, pad_len), value=False)
+                
+            fpn_features_v, fpn_masks_v = self.vid_fpn(v, fpn_mask)
+            fpn_features_a, fpn_masks_a = self.aud_fpn(a, fpn_mask)
+            fpn_features_o, fpn_masks_o = self.out_fpn(output, fpn_mask)
+            
+            v = self.vid_fpn_connect(fpn_features_v)[..., :original_len]
+            a = self.aud_fpn_connect(fpn_features_a)[..., :original_len]
+            output = self.out_fpn_connect(fpn_features_o)[..., :original_len]
         
         # get frame level labels
         vid_frame_level_class = self.vid_frame_level_classifier(v)
