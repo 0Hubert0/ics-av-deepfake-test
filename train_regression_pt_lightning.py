@@ -27,7 +27,8 @@ def main(
     train_dataset_name: str = "avdf1m",
     include_encoders: bool = True,
     pretrain_model_checkpoint: str = '',
-    regression_head: str = 'bmn'
+    regression_head: str = 'bmn',
+    model_variant: str = "original"
 ) -> None:
 
     if train_dataset_name.lower() == 'lavdf':
@@ -43,7 +44,8 @@ def main(
                 distributed=n_gpu>1,
                 max_len=dataset_padding_num_frames,
                 max_duration=max_duration,
-                exp_name_prefix='lavdf_inference'
+                exp_name_prefix='lavdf_inference',
+                use_fpn=(model_variant.lower()=="fpn")
             )
 
             dm = LavdfBmnDataModule(
