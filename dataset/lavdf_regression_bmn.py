@@ -93,6 +93,46 @@ class LavdfBmn(Dataset):
                     self.metadata.append(meta)
                 elif leave_section=='FVFA' and not (meta.modify_audio==True and meta.modify_video==True):
                     self.metadata.append(meta)
+
+                # Filter videos without extracted features
+        feature_dir = os.path.join(self.root, "decoder_voxceleb_feat")
+
+        self.metadata = [
+            meta for meta in self.metadata
+            if os.path.isfile(
+                os.path.join(
+                    feature_dir,
+                    "_".join(meta.file.strip().split("/")).replace(".mp4", ".pkl")
+                )
+            )
+        ]
+
+        # Select a balanced subset of 25,000 training videos
+        if subset == "train":
+            import random
+            from collections import defaultdict
+
+            rng = random.Random(42)
+            categories = defaultdict(list)
+
+            for meta in self.metadata:
+                category = (meta.modify_audio, meta.modify_video)
+                categories[category].append(meta)
+
+            selected = []
+
+            for category in [
+                (False, False),
+                (True, False),
+                (False, True),
+                (True, True)
+            ]:
+                selected.extend(rng.sample(categories[category], 6250))
+
+            rng.shuffle(selected)
+            self.metadata = selected
+
+            print(f"Selected {len(self.metadata)} balanced training videos")
         
         dropped_number = len(metadata)-len(self.metadata)
         print(f"Load {len(self.metadata)} data in {subset}. Dropped number {dropped_number}")

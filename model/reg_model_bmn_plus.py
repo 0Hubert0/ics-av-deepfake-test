@@ -23,7 +23,7 @@ from model.PFConnect import PFConnect
 
 import pickle as pkl
 
-#from nms_utils.nms import batched_nms
+from nms_utils.nms import batched_nms
 
 class FrameLogisticRegression(nn.Module):
     """
