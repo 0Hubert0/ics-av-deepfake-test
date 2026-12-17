@@ -24,7 +24,7 @@ def main(
 ) -> None:
 
     if regression_head == 'bmn':
-        model = LocalizationModelBMNPlus.load_from_checkpoint(model_checkpoint_path, exp_name_prefix = exp_name_prefix)
+        model = LocalizationModelBMNPlus.load_from_checkpoint(model_checkpoint_path, exp_name_prefix = exp_name_prefix, use_fpn=False)
         print(f"Experiment: {model.exp_name_prefix}")
         print(model.max_len, model.fps)
 
