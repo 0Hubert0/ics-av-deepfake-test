@@ -93,6 +93,26 @@ class LavdfBmn(Dataset):
                     self.metadata.append(meta)
                 elif leave_section=='FVFA' and not (meta.modify_audio==True and meta.modify_video==True):
                     self.metadata.append(meta)
+
+                # Filter out videos without extracted synchronization features
+        feature_dir = os.path.join(self.root, "decoder_voxceleb_feat")
+
+        original_count = len(self.metadata)
+
+        self.metadata = [
+            meta for meta in self.metadata
+            if os.path.isfile(
+                os.path.join(
+                    feature_dir,
+                    "_".join(str(meta.file).strip().split("/")).replace(".mp4", ".pkl")
+                )
+            )
+        ]
+
+        print(
+            f"Skipped {original_count - len(self.metadata)} videos "
+            f"without extracted features."
+        )
         
         dropped_number = len(metadata)-len(self.metadata)
         print(f"Load {len(self.metadata)} data in {subset}. Dropped number {dropped_number}")
@@ -158,7 +178,7 @@ class LavdfBmn(Dataset):
     
     def get_label(self, meta: Metadata) -> Tensor:
         label_file = self.subset + '_' + '_'.join(str(meta.file).strip().split('/'))
-        label_file_path = os.path.join(self.root, "label", str(label_file).split('.')[0]) + '.npy'
+        label_file_path = os.path.join(self.root, "label", str(label_file).split('.')[0]) + '.npz'
         if os.path.exists(label_file_path):
             try:
                 arr = np.load(label_file_path)
@@ -171,6 +191,7 @@ class LavdfBmn(Dataset):
         # vid_gt_iou_map = self._get_train_label(meta.video_frames, meta.visual_fake_segments, meta.video_frames)
         # aud_gt_iou_map = self._get_train_label(meta.video_frames, meta.audio_fake_segments, meta.video_frames)
         # cache label
+        os.makedirs(os.path.dirname(label_file_path), exist_ok=True)
         np.savez(label_file_path, 
                  fusion_map = fusion_gt_iou_map.numpy())
         
