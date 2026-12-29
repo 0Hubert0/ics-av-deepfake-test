@@ -73,21 +73,32 @@ def main(
         monitor = "val_loss"
         mode = 'min'
         extra_info = "-{epoch}-{val_loss:.3f}"
-        precision="16-mixed"
+        precision="bf16-mixed"
     else:
         monitor = 'val_mAP'
         mode = 'max'
         extra_info = "-{epoch}-{val_mAP:.3f}"
-        precision="32"
+        precision="bf16-mixed"
+        
+    recovery_checkpoint = ModelCheckpoint(
+        dirpath="video_only_fpn_recovery",
+        filename="recovery-{epoch}-{step}",
+        monitor=None,
+        save_top_k=1,
+        save_last=True,
+        every_n_train_steps=1000,
+        save_on_train_epoch_end=False
+)
     
     trainer = Trainer(log_every_n_steps=50, precision=precision, gradient_clip_val=0.5,
                       max_epochs=epochs, accumulate_grad_batches=gradient_accumulation_steps,
                       callbacks=[
-                          ModelCheckpoint( dirpath=f"./{sync_model_type}_{dataset_name}/reg_ckpt_{leave_section}_{regression_head}", save_last=True, filename=f'class_model_{train_dataset_name.lower()}' + extra_info, monitor=monitor, mode=mode),
+                          ModelCheckpoint( dirpath=f"./{sync_model_type}_{dataset_name}/video_only_fpn_ckpt_{leave_section}_{regression_head}", save_last=True, filename=f'class_model_{train_dataset_name.lower()}' + extra_info, monitor=monitor, mode=mode),
                           LrLogger(),
                           EarlyStoppingLR(lr_threshold=1e-7),
                           EarlyStopping(monitor=monitor, mode=mode, verbose=False, patience=7),
-                          StochasticWeightAveraging(1e-2)
+                          StochasticWeightAveraging(1e-2),
+                          recovery_checkpoint
                           ], 
                       enable_checkpointing=True,
                       benchmark=True,
